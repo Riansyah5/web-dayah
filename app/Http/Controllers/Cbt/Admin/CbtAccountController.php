@@ -147,18 +147,18 @@ class CbtAccountController extends Controller
         return back()->with('success', "Akun {$account->username} berhasil $status.");
     }
 
-    // [BARU] Cetak Kartu Ujian Semua Santri
+    // [BARU] Cetak Kartu Ujian Semua Santri Aktif
     public function printCards()
     {
-        // Ambil santri yang sudah memiliki akun CBT
-        // Asumsi ada relasi classRoom di model Student, jika tidak ada sesuaikan saja
-        $allStudents = Student::whereHas('cbtAccount')
+        // Ambil santri berstatus aktif yang sudah memiliki akun CBT
+        $allStudents = Student::where('status', 'active')
+            ->whereHas('cbtAccount')
             ->with(['cbtAccount', 'classrooms']) // Load relasi kelas jika ada
             ->orderBy('name')
             ->get();
 
         if ($allStudents->isEmpty()) {
-            return back()->with('error', 'Belum ada akun yang di-generate. Silakan generate terlebih dahulu.');
+            return back()->with('error', 'Belum ada akun santri aktif yang di-generate. Silakan generate terlebih dahulu.');
         }
 
         // Kelompokkan santri berdasarkan kelas terakhirnya, lalu urutkan berdasarkan nama kelas
