@@ -37,8 +37,12 @@ class AppServiceProvider extends ServiceProvider
         // Share variabel $globalActiveYear ke SEMUA view blade
         // Kita pakai View Composer agar query hanya jalan jika view dirender
         View::composer('*', function ($view) {
-            // Cache sederhana bisa ditambahkan nanti, sekarang query langsung saja
-            $activeYear = AcademicYear::where('is_active', true)->first();
+            // Gunakan hasil yang sama untuk seluruh partial dalam satu request.
+            $attributes = request()->attributes;
+            if (!$attributes->has('view.activeYear')) {
+                $attributes->set('view.activeYear', AcademicYear::where('is_active', true)->first());
+            }
+            $activeYear = $attributes->get('view.activeYear');
             $view->with('globalActiveYear', $activeYear);
         });
 
@@ -49,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Mengirim data upcomingEvents ke semua view yang meload header
         // Ganti '*' dengan nama view header Anda jika memungkinkan, misal 'layouts.header'
-        View::composer('*', function ($view) {
+        View::composer('layouts.topbar', function ($view) {
             $upcomingEvents = AcademicCalendar::whereDate('start_date', '<=', Carbon::today()->addDays(7))
                 ->whereDate('start_date', '>=', Carbon::today())
                 ->orderBy('start_date', 'asc')

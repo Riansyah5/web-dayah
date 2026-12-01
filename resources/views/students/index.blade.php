@@ -1,14 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Students')
 
-@push('link')
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-
-  {{-- CSS DataTables & Bootstrap 5 --}}
-  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
-  <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css">
-@endpush
-
 @push('styles')
   <style>
     /* Palet mengikuti Berry Dashboard. Font mengikuti template (Public Sans). */
@@ -371,10 +363,6 @@
 @section('content')
   @php
     $canManage = auth()->check() && auth()->user()->can('kelola-data-santri');
-    $semuaSantri = collect($students);
-    $totalSantri = $semuaSantri->count();
-    $totalAktif = $semuaSantri->where('status', 'active')->count();
-    $totalLainnya = $totalSantri - $totalAktif;
   @endphp
 
   <div class="iz-page">
@@ -407,7 +395,7 @@
                 <li><a class="dropdown-item" href="{{ route('students.export', ['format' => 'csv']) }}"><i
                       class="bi bi-filetype-csv text-primary me-2"></i>CSV</a></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item" href="#" id="btnExportPrint"><i
+                <li><a class="dropdown-item" href="{{ route('students.print', request()->only(['search', 'sort', 'direction'])) }}" target="_blank" rel="noopener"><i
                       class="bi bi-printer text-secondary me-2"></i>Print</a></li>
               </ul>
             </div>
@@ -427,61 +415,26 @@
       </div>
     </div>
 
-    {{-- Statistik --}}
-    {{-- <div class="row g-2 g-md-3 mb-4">
-      <div class="col-4">
-        <div class="card iz-stat iz-stat--total">
-          <div class="iz-stat-inner">
-            <div class="iz-stat-icon"><i class="bi bi-people"></i></div>
-            <div>
-              <div class="iz-stat-label">Total santri</div>
-              <div class="iz-stat-value">{{ $totalSantri }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-4">
-        <div class="card iz-stat iz-stat--active">
-          <div class="iz-stat-inner">
-            <div class="iz-stat-icon"><i class="bi bi-person-check"></i></div>
-            <div>
-              <div class="iz-stat-label">Santri aktif</div>
-              <div class="iz-stat-value">{{ $totalAktif }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="col-4">
-        <div class="card iz-stat iz-stat--other">
-          <div class="iz-stat-inner">
-            <div class="iz-stat-icon"><i class="bi bi-mortarboard"></i></div>
-            <div>
-              <div class="iz-stat-label">Lulus / lainnya</div>
-              <div class="iz-stat-value">{{ $totalLainnya }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div> --}}
-
     {{-- Pencarian & jumlah baris --}}
-    <div class="row g-2 mb-3">
+    <form method="GET" action="{{ route('students.index') }}" id="studentFilters" class="row g-2 mb-3">
       <div class="col-12 col-md-6 col-lg-5">
         <div class="iz-search">
           <i class="bi bi-search"></i>
-          <input type="search" id="customSearchBox" class="form-control" placeholder="Cari nama, NIS, dll"
+          <input type="search" id="customSearchBox" name="search" value="{{ request('search') }}" class="form-control" placeholder="Cari nama, NIS, dll"
             autocomplete="off">
         </div>
       </div>
       <div class="col-12 col-md-3 col-lg-2">
-        <select id="customLengthChange" class="form-select iz-field" aria-label="Jumlah baris">
-          <option value="10">10 baris</option>
-          <option value="25">25 baris</option>
-          <option value="50">50 baris</option>
-          <option value="-1">Semua</option>
+        <select id="customLengthChange" name="per_page" class="form-select iz-field" aria-label="Jumlah baris">
+          @foreach ([10, 25, 50, 100] as $length)
+            <option value="{{ $length }}" @selected((int) request('per_page', 10) === $length)>{{ $length }} baris</option>
+          @endforeach
         </select>
       </div>
-    </div>
+      <div class="col-auto"><button class="btn btn-primary" type="submit">Cari</button></div>
+      <input type="hidden" name="sort" value="{{ request('sort', 'name') }}">
+      <input type="hidden" name="direction" value="{{ request('direction', 'asc') }}">
+    </form>
 
     {{-- Daftar santri --}}
     <div class="card overflow-hidden">
@@ -493,31 +446,18 @@
             <thead>
               <tr>
                 <th class="ps-4">No</th>
-                <th>Nama Santri</th>
-                <th>NISN / NIS</th>
-                <th>Tempat / Tgl Lahir</th>
-                <th>Asrama / Kamar</th>
-                <th>Jenjang</th>
-                <th>Status</th>
+                <th><a class="text-reset" href="{{ route('students.index', array_merge(request()->only(['search', 'per_page']), ['sort' => 'name', 'direction' => request('sort', 'name') === 'name' && request('direction', 'asc') === 'asc' ? 'desc' : 'asc'])) }}">Nama Santri {{ request('sort', 'name') === 'name' ? (request('direction', 'asc') === 'asc' ? 'A-Z' : 'Z-A') : '' }}</a></th>
+                <th><a class="text-reset" href="{{ route('students.index', array_merge(request()->only(['search', 'per_page']), ['sort' => 'nisn', 'direction' => request('sort', 'name') === 'nisn' && request('direction', 'asc') === 'asc' ? 'desc' : 'asc'])) }}">NISN / NIS {{ request('sort', 'name') === 'nisn' ? (request('direction', 'asc') === 'asc' ? 'A-Z' : 'Z-A') : '' }}</a></th>
+                <th><a class="text-reset" href="{{ route('students.index', array_merge(request()->only(['search', 'per_page']), ['sort' => 'birth_place', 'direction' => request('sort', 'name') === 'birth_place' && request('direction', 'asc') === 'asc' ? 'desc' : 'asc'])) }}">Tempat / Tgl Lahir {{ request('sort', 'name') === 'birth_place' ? (request('direction', 'asc') === 'asc' ? 'A-Z' : 'Z-A') : '' }}</a></th>
+                <th><a class="text-reset" href="{{ route('students.index', array_merge(request()->only(['search', 'per_page']), ['sort' => 'dormitory', 'direction' => request('sort', 'name') === 'dormitory' && request('direction', 'asc') === 'asc' ? 'desc' : 'asc'])) }}">Asrama / Kamar {{ request('sort', 'name') === 'dormitory' ? (request('direction', 'asc') === 'asc' ? 'A-Z' : 'Z-A') : '' }}</a></th>
+                <th><a class="text-reset" href="{{ route('students.index', array_merge(request()->only(['search', 'per_page']), ['sort' => 'education_level', 'direction' => request('sort', 'name') === 'education_level' && request('direction', 'asc') === 'asc' ? 'desc' : 'asc'])) }}">Jenjang {{ request('sort', 'name') === 'education_level' ? (request('direction', 'asc') === 'asc' ? 'A-Z' : 'Z-A') : '' }}</a></th>
+                <th><a class="text-reset" href="{{ route('students.index', array_merge(request()->only(['search', 'per_page']), ['sort' => 'class_group', 'direction' => request('sort', 'name') === 'class_group' && request('direction', 'asc') === 'asc' ? 'desc' : 'asc'])) }}">Kelas {{ request('sort', 'name') === 'class_group' ? (request('direction', 'asc') === 'asc' ? 'A-Z' : 'Z-A') : '' }}</a></th>
                 <th class="text-end pe-4 no-export" style="min-width: 110px;">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              @foreach ($students as $student)
+              @forelse ($students as $student)
                 @php
-                  $statusCls = match ($student->status) {
-                      'active' => 'ok',
-                      'graduated' => 'primary',
-                      'suspended' => 'late',
-                      default => 'muted',
-                  };
-                  $statusText = match ($student->status) {
-                      'active' => 'Aktif',
-                      'graduated' => 'Lulus',
-                      'suspended' => 'Skorsing',
-                      'moved' => 'Pindah',
-                      default => $student->status,
-                  };
                   $gender =$student->gender == 'L' ? 'Laki-laki' : 'Perempuan';
                   $tglLahir =$student->birth_date
                       ? \Carbon\Carbon::parse($student->birth_date)->locale('id')->translatedFormat('d F Y')
@@ -533,15 +473,14 @@
                       'asrama' => $student->dormitory ?? 'Non-Mukim',
                       'kamar' => $student->room,
                       'jenjang' => $student->education_level,
-                      'status' => $statusText,
-                      'statusCls' => $statusCls,
+                      'kelas' => $student->class_group ?: '-',
                       'show' => route('students.show', $student->id),
                       'edit' => $canManage ? route('students.edit', $student->id) : null,
                       'delete' => $canManage ? route('students.destroy', $student->id) : null,
                   ];
                 @endphp
                 <tr data-card="{{ json_encode($card, JSON_UNESCAPED_UNICODE) }}">
-                  <td class="ps-4">{{ $loop->iteration }}</td>
+                  <td class="ps-4">{{ $students->firstItem() + $loop->index }}</td>
                   <td>
                     <div class="iz-name">
                       <div class="iz-avatar">{{ mb_strtoupper(mb_substr($student->name, 0, 1)) }}</div>
@@ -564,7 +503,7 @@
                   </td>
                   <td>{{ $student->education_level ?? '-' }}</td>
                   <td>
-                    <span class="iz-chip iz-chip--{{ $statusCls }}">{{ $statusText }}</span>
+                    <span class="iz-chip iz-chip--primary">{{ $student->class_group ?: '-' }}</span>
                   </td>
                   <td class="text-end pe-4">
                     <div class="d-inline-flex gap-1">
@@ -586,7 +525,9 @@
                     </div>
                   </td>
                 </tr>
-              @endforeach
+              @empty
+                <tr><td colspan="8" class="text-center py-4">Data santri tidak ditemukan.</td></tr>
+              @endforelse
             </tbody>
           </table>
         </div>
@@ -595,9 +536,9 @@
         <div id="mobileCards" class="iz-cards"></div>
       </div>
 
-      {{-- Paginasi DataTables --}}
+      {{-- Paginasi server --}}
       <div class="card-footer bg-transparent border-top py-3">
-        <div id="customPagination" class="d-flex justify-content-between align-items-center flex-wrap gap-2"></div>
+        {{ $students->links('pagination::bootstrap-5') }}
       </div>
     </div>
   </div>
@@ -667,13 +608,6 @@
 @push('scripts')
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://code.jquery.com/jquery-3.7.0.js"></script>
-  <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
-  <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
-  <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.53/pdfmake.min.js"></script>
-  <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
-  <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 
   <script>
     function esc(value) {
@@ -703,50 +637,12 @@
     @endif
 
     $(document).ready(function() {
-      var table = $('#myTable').DataTable({
-        dom: 'Brtip',
-        buttons: [{
-            extend: 'excel',
-            className: 'd-none',
-            exportOptions: { columns: ':not(.no-export)' }
-          },
-          {
-            extend: 'csv',
-            className: 'd-none',
-            exportOptions: { columns: ':not(.no-export)' }
-          },
-          {
-            extend: 'print',
-            className: 'd-none',
-            exportOptions: { columns: ':not(.no-export)' }
-          }
-        ],
-        paging: true,
-        pageLength: 10,
-        ordering: true,
-        info: true,
-        columnDefs: [
-          { orderable: false, targets: 7 }
-        ],
-        language: {
-          url: "https://cdn.datatables.net/plug-ins/1.13.7/i18n/id.json",
-          paginate: {
-            previous: '<i class="bi bi-chevron-left"></i>',
-            next: '<i class="bi bi-chevron-right"></i>'
-          }
-        },
-        initComplete: function() {
-          $('.dataTables_info').appendTo('#customPagination');
-          $('.dataTables_paginate').appendTo('#customPagination').addClass('ms-auto');
-        }
-      });
-
       function renderCards() {
         const $wrap =$('#mobileCards');
         if (!$wrap.length) return;
 
         let html = '';
-        table.rows({ page: 'current' }).nodes().to$().each(function() {
+        $('#myTable tbody tr[data-card]').each(function() {
           const c = $(this).data('card');
           if (!c) return;
 
@@ -774,7 +670,7 @@
                   <a class="iz-stu-name" href="${esc(c.show)}">${esc(c.nama)}</a>
                   <div class="iz-sub">${val(c.nis)} &middot; ${val(c.jenjang)}</div>
                 </div>
-                <span class="iz-chip iz-chip--${esc(c.statusCls)}">${val(c.status)}</span>
+                <span class="iz-chip iz-chip--primary" aria-label="Kelas">${val(c.kelas)}</span>
                 <button type="button" class="iz-stu-toggle" aria-expanded="false"
                   aria-label="Lihat detail ${esc(c.nama)}" title="Lihat detail">
                   <i class="bi bi-chevron-down"></i>
@@ -814,40 +710,35 @@
         $button.attr('title', isExpanded ? 'Lihat detail' : 'Tutup detail');
       });
 
-      table.on('draw.dt', renderCards);
       renderCards();
-
-      $('#customSearchBox').on('input', function() {
-        table.search(this.value).draw();
-      });
-
-      $('#btnExportPrint').on('click', function(e) {
-        e.preventDefault();
-        table.button('.buttons-print').trigger();
-      });
-
       $('#customLengthChange').on('change', function() {
-        table.page.len(this.value).draw();
+        document.getElementById('studentFilters').requestSubmit();
       });
 
       $('#checkNisnModal').on('shown.bs.modal', function() {
         $('#checkNisnInput').focus();
       });
 
-      $('#checkNisnForm').on('submit', function(e) {
+      $('#checkNisnForm').on('submit', async function(e) {
         e.preventDefault();
-        var nisn = $('#checkNisnInput').val().trim();
-        var existingNisns = @json($students->pluck('nisn')->filter()->values()).map(String);
-
-        if (existingNisns.includes(nisn)) {
-          Swal.fire({
-            icon: 'error',
-            title: 'Data sudah ada',
-            text: 'NISN ' + nisn + ' sudah terdaftar dalam sistem.',
-            confirmButtonColor: '#e53935'
+        const nisn = $('#checkNisnInput').val().trim();
+        const button = $(this).find('button[type="submit"]');
+        button.prop('disabled', true);
+        try {
+          const response = await fetch(@json(route('students.check-nisn')) + '?nisn=' + encodeURIComponent(nisn), {
+            headers: { Accept: 'application/json' }
           });
-        } else {
-          window.location.href = @json(route('students.create')) + '?nisn=' + encodeURIComponent(nisn);
+          if (!response.ok) throw new Error('Gagal mengecek NISN');
+          const result = await response.json();
+          if (result.exists) {
+            Swal.fire({ icon: 'error', title: 'Data sudah ada', text: 'NISN ' + nisn + ' sudah terdaftar dalam sistem.' });
+          } else {
+            window.location.href = @json(route('students.create')) + '?nisn=' + encodeURIComponent(nisn);
+          }
+        } catch (error) {
+          Swal.fire({ icon: 'error', title: 'Pengecekan gagal', text: 'Tidak dapat mengecek NISN. Silakan coba lagi.' });
+        } finally {
+          button.prop('disabled', false);
         }
       });
     });

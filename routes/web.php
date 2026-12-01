@@ -172,6 +172,8 @@ Route::middleware('auth')->group(function () {
   // KESISWAAN (DATA SANTRI & MUTASI)
   // ==========================================
   Route::middleware(['permission:lihat-data-santri|kelola-data-santri'])->group(function () {
+    Route::get('/students/check-nisn', [StudentController::class, 'checkNisn'])->name('students.check-nisn');
+    Route::get('/students/print', [StudentController::class, 'printList'])->name('students.print');
     Route::get('/students/rooms', [StudentController::class, 'rooms'])->name('students.rooms');
     Route::get('/students/template', [StudentController::class, 'downloadTemplate'])->name('students.template');
     Route::get('/students/export', [StudentController::class, 'export'])->name('students.export');

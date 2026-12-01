@@ -19,9 +19,58 @@ class StudentController extends Controller
      */
     public function index(Request $request)
     {
-        $students = Student::all()->where('status', 'active');
+        $request->validate([
+            'search' => 'nullable|string|max:200',
+            'per_page' => 'nullable|integer|in:10,25,50,100',
+            'sort' => 'nullable|in:name,nisn,birth_place,dormitory,education_level,class_group',
+            'direction' => 'nullable|in:asc,desc',
+        ]);
+        $students = $this->listingQuery($request)
+            ->paginate((int) $request->input('per_page', 10))->withQueryString();
 
         return view('students.index', compact('students'));
+    }
+
+    private function listingQuery(Request $request)
+    {
+        $query = Student::active()->select([
+            'id', 'name', 'nis', 'nisn', 'gender', 'birth_place', 'birth_date',
+            'dormitory', 'room', 'education_level', 'class_group',
+        ]);
+        $search = trim((string) $request->input('search', ''));
+        foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) as $term) {
+            $query->where(function ($q) use ($term) {
+                foreach (['name', 'nis', 'nisn', 'birth_place', 'birth_date', 'dormitory', 'room', 'education_level', 'class_group'] as $column) {
+                    $q->orWhere($column, 'like', '%' . $term . '%');
+                }
+                if (mb_stripos('Laki-laki', $term) !== false) {
+                    $q->orWhere('gender', 'L');
+                }
+                if (mb_stripos('Perempuan', $term) !== false) {
+                    $q->orWhere('gender', 'P');
+                }
+                if (mb_stripos('Non-Mukim', $term) !== false) {
+                    $q->orWhereNull('dormitory');
+                }
+            });
+        }
+        $sort = $request->input('sort', 'name');
+        if (!in_array($sort, ['name', 'nisn', 'birth_place', 'dormitory', 'education_level', 'class_group'], true)) {
+            $sort = 'name';
+        }
+        return $query->orderBy($sort, $request->input('direction') === 'desc' ? 'desc' : 'asc')->orderBy('id');
+    }
+
+    public function checkNisn(Request $request)
+    {
+        $data = $request->validate(['nisn' => 'required|string|max:255']);
+        return response()->json(['exists' => Student::where('nisn', $data['nisn'])->exists()]);
+    }
+
+    public function printList(Request $request)
+    {
+        $request->validate(['search' => 'nullable|string|max:200']);
+        return view('students.print', ['students' => $this->listingQuery($request)->cursor()]);
     }
 
     /**
