@@ -4,15 +4,55 @@ namespace App\Http\Controllers\Cbt\Teacher;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\CbtExam;
+use App\Models\CbtOption;
+use App\Models\CbtQuestion;
 use App\Models\CbtQuestionBank;
 use App\Models\Teacher;
 use App\Models\Subject;
 use App\Models\Level;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class QuestionBankController extends Controller
 {
+    /**
+     * Pastikan guru hanya mengakses bank soal miliknya (Admin/Superadmin bebas).
+     */
+    private function authorizeBank(CbtQuestionBank $bank): void
+    {
+        $user = Auth::user();
+        if (in_array($user->role, ['Admin', 'Superadmin'])) {
+            return;
+        }
+
+        $teacher = Teacher::where('name', $user->name)->first();
+        if (!$teacher) {
+            abort(403, 'Akun Anda tidak terhubung dengan data guru.');
+        }
+
+        if ($bank->teacher_id !== $teacher->id) {
+            abort(403, 'Akses ditolak.');
+        }
+    }
+
+    /**
+     * Salin file media pada disk public agar salinan bank soal independen dari aslinya.
+     */
+    private function copyPublicFile(?string $path, string $directory): ?string
+    {
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $newPath = trim($directory, '/') . '/' . Str::uuid() . ($extension ? '.' . $extension : '');
+        Storage::disk('public')->copy($path, $newPath);
+
+        return $newPath;
+    }
     // Menampilkan daftar bank soal milik guru yang login
     public function index()
     {
@@ -72,47 +112,66 @@ class QuestionBankController extends Controller
     // Melihat isi soal di dalam bank soal
     public function show(CbtQuestionBank $bank)
     {
-        $user = Auth::user();
-        $teacher = Teacher::where('name', $user->name)->first();
-
-        if (!$teacher) {
-            if (in_array($user->role, ['Admin', 'Superadmin'])) {
-                $bank->load('questions.options');
-                return view('cbt.teacher.banks.show', compact('bank'));
-            }
-            abort(403, 'Akun Anda tidak terhubung dengan data guru.');
-        }
-
-        // Pastikan guru hanya bisa melihat bank soalnya sendiri
-        if ($bank->teacher_id !== $teacher->id) {
-            abort(403, 'Akses ditolak.');
-        }
+        $this->authorizeBank($bank);
 
         $bank->load('questions.options');
-        return view('cbt.teacher.banks.show', compact('bank'));
+        $examsCount = $bank->exams()->count();
+        $isUsedInExam = $examsCount > 0;
+
+        return view('cbt.teacher.banks.show', compact('bank', 'isUsedInExam', 'examsCount'));
+    }
+
+    // Duplikat / Salin Bank Soal beserta seluruh soal, opsi, dan media
+    public function duplicate(CbtQuestionBank $bank)
+    {
+        $this->authorizeBank($bank);
+
+        $newBank = DB::transaction(function () use ($bank) {
+            $bank->load('questions.options');
+
+            $newSubjectName = $bank->subject_name . ' (Salinan)';
+            $newBank = CbtQuestionBank::create([
+                'teacher_id' => $bank->teacher_id,
+                'subject_name' => $newSubjectName,
+                'level' => $bank->level,
+                'bank_code' => strtoupper(substr($bank->subject_name, 0, 3)) . '-' . strtoupper(Str::random(4)),
+                'is_active' => false, // Draft dulu agar siap diedit sebelum dipilih Admin
+            ]);
+
+            foreach ($bank->questions as $question) {
+                $newQuestion = CbtQuestion::create([
+                    'cbt_question_bank_id' => $newBank->id,
+                    'type' => $question->type,
+                    'question_text' => $question->question_text,
+                    'score_weight' => $question->score_weight,
+                    'image_file' => $this->copyPublicFile($question->image_file, 'cbt/questions/images'),
+                    'audio_file' => $this->copyPublicFile($question->audio_file, 'cbt/questions/audio'),
+                ]);
+
+                foreach ($question->options as $option) {
+                    CbtOption::create([
+                        'cbt_question_id' => $newQuestion->id,
+                        'option_text' => $option->option_text,
+                        'image_file' => $this->copyPublicFile($option->image_file, 'cbt/options/images'),
+                        'is_correct' => $option->is_correct,
+                    ]);
+                }
+            }
+
+            return $newBank;
+        });
+
+        return redirect()->route('teacher.cbt.banks.show', $newBank->id)
+            ->with('success', 'Bank Soal berhasil diduplikat sebagai Draft baru. Anda bebas mengedit tanpa memengaruhi riwayat ujian lama.');
     }
 
     // Hapus Bank Soal (Safe Delete)
     public function destroy(CbtQuestionBank $bank)
     {
-        $user = Auth::user();
-        $teacher = Teacher::where('name', $user->name)->first();
-        
-        // Jika bukan Admin/Superadmin, lakukan pengecekan ketat
-        if (!in_array($user->role, ['Admin', 'Superadmin'])) {
-            if (!$teacher) {
-                abort(403, 'Akun Anda tidak terhubung dengan data guru.');
-            }
-            // Pastikan hanya pemilik bank soal yang bisa menghapus
-            if ($bank->teacher_id !== $teacher->id) {
-                abort(403, 'Akses ditolak.');
-            }
-        }
+        $this->authorizeBank($bank);
 
         // Cek apakah bank soal ini sudah pernah di-generate menjadi Jadwal Ujian
-        $isUsedInExam = \App\Models\CbtExam::where('cbt_question_bank_id', $bank->id)->exists();
-
-        if ($isUsedInExam) {
+        if ($bank->exams()->exists()) {
             return back()->with('error', 'GAGAL MENGHAPUS: Bank Soal ini sudah digunakan dalam pelaksanaan ujian. Jika sudah tidak terpakai, silakan ubah statusnya menjadi Draft (Tidak Aktif).');
         }
 
@@ -125,19 +184,7 @@ class QuestionBankController extends Controller
     // [BARU] Ubah Status Bank Soal (Aktif / Draft)
     public function toggleStatus(CbtQuestionBank $bank)
     {
-        $user = Auth::user();
-        $teacher = Teacher::where('name', $user->name)->first();
-
-        // Jika bukan Admin/Superadmin, lakukan pengecekan ketat
-        if (!in_array($user->role, ['Admin', 'Superadmin'])) {
-            if (!$teacher) {
-                abort(403, 'Akun Anda tidak terhubung dengan data guru.');
-            }
-            // Pastikan hanya pemilik bank soal yang bisa mengubah
-            if ($bank->teacher_id !== $teacher->id) {
-                abort(403, 'Akses ditolak.');
-            }
-        }
+        $this->authorizeBank($bank);
 
         // Ubah status kebalikannya (True jadi False, False jadi True)
         $bank->update([

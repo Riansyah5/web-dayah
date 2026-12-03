@@ -154,6 +154,12 @@
                     </div>
                     <div class="vr mx-2 h-100 opacity-25"></div>
                     <div class="d-flex flex-column gap-2">
+                        <form id="form-duplicate-bank" action="{{ route('teacher.cbt.banks.duplicate', $bank->id) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn btn-action-glass btn-sm w-100 rounded-pill px-3 fw-bold text-primary">
+                                <i class="bi bi-copy me-2"></i>Duplikat Bank
+                            </button>
+                        </form>
                         <form action="{{ route('teacher.cbt.banks.toggle_status', $bank->id) }}" method="POST">
                             @csrf
                             <button type="submit" class="btn btn-action-glass btn-sm w-100 rounded-pill px-3 fw-bold text-dark">
@@ -172,6 +178,26 @@
             </div>
         </div>
     </div>
+
+    @if($isUsedInExam)
+    <div class="alert alert-warning border-0 shadow-sm rounded-4 p-4 mb-5 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+        <div class="d-flex align-items-start gap-3">
+            <div class="p-2 bg-warning bg-opacity-25 rounded-3 text-warning-emphasis">
+                <i class="bi bi-shield-exclamation fs-4"></i>
+            </div>
+            <div>
+                <h6 class="fw-bold mb-1 text-dark">Bank Soal Sudah Pernah Dipakai Ujian ({{ $examsCount }} Jadwal)</h6>
+                <p class="mb-0 small text-dark text-opacity-75">
+                    Untuk menjaga keutuhan riwayat jawaban &amp; nilai santri pada ujian sebelumnya, tombol <strong>Hapus Soal</strong> dan perubahan <strong>Tipe Soal</strong> dikunci.
+                    Jika ingin memodifikasi soal untuk ujian baru, silakan gunakan fitur <strong>Duplikat Bank</strong>.
+                </p>
+            </div>
+        </div>
+        <button type="button" onclick="document.getElementById('form-duplicate-bank').requestSubmit()" class="btn btn-warning fw-bold rounded-pill px-4 flex-shrink-0">
+            <i class="bi bi-copy me-1"></i> Duplikat Sekarang
+        </button>
+    </div>
+    @endif
 
     <div class="row">
         <div class="col-12 mb-4 d-flex align-items-center">
@@ -249,12 +275,18 @@
                     <a href="{{ route('teacher.cbt.questions.edit', $q->id) }}" class="btn btn-sm btn-action-glass rounded-pill px-3 fw-bold">
                         <i class="bi bi-pencil-square text-primary me-2"></i>Edit
                     </a>
-                    <form action="{{ route('teacher.cbt.questions.destroy', $q->id) }}" method="POST" class="form-delete d-inline">
-                        @csrf @method('DELETE')
-                        <button type="button" class="btn btn-sm btn-action-glass rounded-pill px-3 fw-bold text-danger btn-delete">
-                            <i class="bi bi-trash3 me-2"></i>Hapus
+                    @if($isUsedInExam)
+                        <button type="button" class="btn btn-sm btn-action-glass rounded-pill px-3 fw-bold text-muted" disabled title="Terkunci: Bank soal sudah dipakai ujian">
+                            <i class="bi bi-lock-fill me-2"></i>Hapus Terkunci
                         </button>
-                    </form>
+                    @else
+                        <form action="{{ route('teacher.cbt.questions.destroy', $q->id) }}" method="POST" class="form-delete d-inline">
+                            @csrf @method('DELETE')
+                            <button type="button" class="btn btn-sm btn-action-glass rounded-pill px-3 fw-bold text-danger btn-delete">
+                                <i class="bi bi-trash3 me-2"></i>Hapus
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
         </div>
@@ -323,6 +355,24 @@
             });
         }
 
+        // Confirm Duplicate Bank
+        const duplicateBankForm = document.getElementById('form-duplicate-bank');
+        if (duplicateBankForm) {
+            duplicateBankForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                Swal.fire({
+                    ...swalConfig,
+                    title: 'Duplikat Bank Soal?',
+                    text: "Seluruh soal, opsi, dan media akan disalin ke bank soal baru berstatus Draft.",
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#0d6efd',
+                    confirmButtonText: 'Ya, Duplikat',
+                    cancelButtonText: 'Batal'
+                }).then((result) => { if (result.isConfirmed) this.submit(); });
+            });
+        }
+
         // Auto-close success alerts
         @if(session('success'))
             Swal.fire({
@@ -331,9 +381,19 @@
                 icon: 'success',
                 title: 'Sukses!',
                 text: "{{ session('success') }}",
-                timer: 2000,
+                timer: 2500,
                 showConfirmButton: false,
                 borderRadius: '20px'
+            });
+        @endif
+
+        @if(session('error'))
+            Swal.fire({
+                ...swalConfig,
+                icon: 'error',
+                title: 'Tidak Diizinkan',
+                text: "{{ session('error') }}",
+                confirmButtonText: 'Mengerti'
             });
         @endif
     });

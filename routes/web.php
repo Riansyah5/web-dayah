@@ -457,6 +457,7 @@ Route::middleware('auth')->group(function () {
       Route::get('/banks/{bank}', [QuestionBankController::class, 'show'])->name('banks.show');
       Route::delete('/banks/{bank}', [QuestionBankController::class, 'destroy'])->name('banks.destroy');
       Route::post('/banks/{bank}/toggle-status', [QuestionBankController::class, 'toggleStatus'])->name('banks.toggle_status');
+      Route::post('/banks/{bank}/duplicate', [QuestionBankController::class, 'duplicate'])->name('banks.duplicate');
       
       Route::get('/banks/{bank}/questions/create', [QuestionController::class, 'create'])->name('questions.create');
       Route::post('/banks/{bank}/questions', [QuestionController::class, 'store'])->name('questions.store');

@@ -190,10 +190,16 @@
                     </div>
                 </div>
                 
-                <div class="px-4 pb-4">
-                    <a href="{{ route('teacher.cbt.banks.show', $bank->id) }}" class="btn btn-white border shadow-sm w-100 rounded-pill fw-bold text-dark hover-primary py-2">
+                <div class="px-4 pb-4 d-flex gap-2">
+                    <a href="{{ route('teacher.cbt.banks.show', $bank->id) }}" class="btn btn-white border shadow-sm flex-grow-1 rounded-pill fw-bold text-dark hover-primary py-2">
                         Kelola Soal <i class="bi bi-arrow-right-short ms-1"></i>
                     </a>
+                    <form action="{{ route('teacher.cbt.banks.duplicate', $bank->id) }}" method="POST" onsubmit="return confirm('Duplikat bank soal {{ $bank->subject_name }} sebagai salinan baru?')">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-primary shadow-sm rounded-pill py-2 px-3" title="Duplikat Bank Soal">
+                            <i class="bi bi-copy"></i>
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>

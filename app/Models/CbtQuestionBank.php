@@ -17,4 +17,9 @@ class CbtQuestionBank extends Model
     {
         return $this->hasMany(CbtQuestion::class);
     }
+
+    public function exams()
+    {
+        return $this->hasMany(CbtExam::class, 'cbt_question_bank_id');
+    }
 }

@@ -98,6 +98,11 @@ class QuestionController extends Controller
     // Proses Update Soal
     public function update(Request $request, CbtQuestion $question)
     {
+        $isUsedInExam = $question->questionBank->exams()->exists();
+        if ($isUsedInExam && $request->type !== $question->type) {
+            return back()->with('error', 'Tipe soal tidak dapat diubah karena bank soal ini sudah digunakan dalam jadwal ujian. Silakan duplikat bank soal terlebih dahulu untuk membuat versi baru.');
+        }
+
         $request->validate([
             'type' => 'required|in:multiple_choice,essay',
             'question_text' => 'required|string',
@@ -195,6 +200,10 @@ class QuestionController extends Controller
     // Hapus soal
     public function destroy(CbtQuestion $question)
     {
+        if ($question->questionBank->exams()->exists()) {
+            return back()->with('error', 'Soal tidak dapat dihapus karena bank soal ini sudah digunakan dalam jadwal ujian. Menghapus soal akan menghapus riwayat jawaban santri. Silakan duplikat bank soal jika ingin membuat versi baru.');
+        }
+
         $question->delete(); // Opsi (cbt_options) akan ikut terhapus karena cascadeOnDelete di database
         return back()->with('success', 'Soal berhasil dihapus.');
     }
