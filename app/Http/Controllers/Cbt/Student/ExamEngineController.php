@@ -21,13 +21,22 @@ class ExamEngineController extends Controller
         $student = Auth::guard('cbt')->user()->student;
 
         // TAMBAHKAN FILTER: where('is_paused', false)
-        $availableExams = CbtExam::where('is_active', true)
-                            ->where('is_paused', false) 
-                            ->where('start_time', '<=', $now)
-                            ->where('end_time', '>=', $now)
-                            ->get();
-
+        // Sertakan juga ujian yang sedang aktif dikerjakan santri (misal baru dibuka kembali dengan tambahan waktu)
         $myExams = CbtStudentExam::where('cbt_account_id', $accountId)->get()->keyBy('cbt_exam_id');
+        $workingExamIds = $myExams->where('status', 'working')->keys()->toArray();
+
+        $availableExams = CbtExam::where('is_active', true)
+                            ->where('is_paused', false)
+                            ->where(function ($q) use ($now, $workingExamIds) {
+                                $q->where(function ($q2) use ($now) {
+                                    $q2->where('start_time', '<=', $now)
+                                       ->where('end_time', '>=', $now);
+                                });
+                                if (!empty($workingExamIds)) {
+                                    $q->orWhereIn('id', $workingExamIds);
+                                }
+                            })
+                            ->get();
 
         return view('cbt.student.dashboard', compact('availableExams', 'myExams', 'student'));
     }
@@ -122,10 +131,14 @@ class ExamEngineController extends Controller
             ]);
         }
 
-        $timeLimitByDuration = Carbon::parse($studentExam->started_at)->addMinutes($studentExam->exam->duration);
+        $extraMinutes = (int) ($studentExam->extra_minutes ?? 0);
+        $timeLimitByDuration = Carbon::parse($studentExam->started_at)->addMinutes($studentExam->exam->duration + $extraMinutes);
         $timeLimitBySchedule = Carbon::parse($studentExam->exam->end_time);
         
-        $deadline = $timeLimitByDuration->lessThan($timeLimitBySchedule) ? $timeLimitByDuration : $timeLimitBySchedule;
+        // Jika pengawas memberi tambahan waktu (extra_minutes > 0), izinkan melewati end_time jadwal utama
+        $deadline = ($extraMinutes > 0)
+            ? $timeLimitByDuration
+            : ($timeLimitByDuration->lessThan($timeLimitBySchedule) ? $timeLimitByDuration : $timeLimitBySchedule);
         $remainingSeconds = $now->diffInSeconds($deadline, false);
 
         if ($remainingSeconds <= 0) return $this->finishExam($studentExam->id);

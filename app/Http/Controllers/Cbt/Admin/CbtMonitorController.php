@@ -184,4 +184,62 @@ class CbtMonitorController extends Controller
             'msg' => 'Pesan berhasil di-broadcast ke layar seluruh santri.'
         ]);
     }
+
+    // 6. Buka Kembali Sesi / Tambah Waktu Santri (Re-open & Extend Time)
+    public function reopen(Request $request, CbtExam $exam, $studentExamId)
+    {
+        $request->validate([
+            'extra_minutes' => 'required|integer|min:1|max:240',
+        ]);
+
+        $studentExam = CbtStudentExam::with('cbtAccount.student')
+            ->where('cbt_exam_id', $exam->id)
+            ->findOrFail($studentExamId);
+
+        $requestedMinutes = (int) $request->extra_minutes;
+        $now = Carbon::now();
+        $currentExtra = (int) ($studentExam->extra_minutes ?? 0);
+        $currentDeadline = Carbon::parse($studentExam->started_at)->addMinutes($exam->duration + $currentExtra);
+
+        // Jika waktu ujian sudah habis/terlewat, pastikan santri mendapat minimal $requestedMinutes dari sekarang
+        if ($currentDeadline->lessThan($now)) {
+            $missedMinutes = (int) ceil($now->diffInSeconds($currentDeadline) / 60);
+            $newExtraMinutes = $currentExtra + $missedMinutes + $requestedMinutes;
+        } else {
+            $newExtraMinutes = $currentExtra + $requestedMinutes;
+        }
+
+        $studentExam->update([
+            'status' => 'working',
+            'finished_at' => null,
+            'extra_minutes' => $newExtraMinutes,
+            'last_active_at' => $now,
+        ]);
+
+        $studentName = $studentExam->cbtAccount->student->name ?? 'Santri';
+
+        return response()->json([
+            'status' => 'success',
+            'msg' => "Ujian {$studentName} dibuka kembali dengan tambahan {$requestedMinutes} menit.",
+        ]);
+    }
+
+    // 7. Reset Ulang Sesi Santri (Hapus attempt agar bisa mulai dari awal)
+    public function resetAttempt(CbtExam $exam, $studentExamId)
+    {
+        $studentExam = CbtStudentExam::with('cbtAccount.student')
+            ->where('cbt_exam_id', $exam->id)
+            ->findOrFail($studentExamId);
+
+        $studentName = $studentExam->cbtAccount->student->name ?? 'Santri';
+
+        DB::transaction(function () use ($studentExam) {
+            $studentExam->delete(); // cbt_student_answers ikut terhapus via cascadeOnDelete
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'msg' => "Sesi ujian {$studentName} berhasil direset. Santri dapat login ulang menggunakan token.",
+        ]);
+    }
 }

@@ -511,16 +511,29 @@
                         </td>
                         <td class="text-end pe-4">
                             ${student.status !== 'finished' ? `
-                                <button type="button" class="btn btn-sm bg-white text-warning border shadow-sm rounded-pill px-3 me-2" onclick="openMessageModal(${student.id}, '${safeName}')" title="Kirim Teguran">
+                                <button type="button" class="btn btn-sm bg-white text-warning border shadow-sm rounded-pill px-3 me-1" onclick="openMessageModal(${student.id}, '${safeName}')" title="Kirim Teguran">
                                     <i class="bi bi-chat-dots-fill"></i> Tegur
+                                </button>
+                                <button type="button" class="btn btn-sm bg-white text-primary border shadow-sm rounded-pill px-3 me-1" onclick="openReopenModal(${student.id}, '${safeName}', false)" title="Tambah Waktu">
+                                    <i class="bi bi-clock-history"></i> +Waktu
                                 </button>
                                 <form action="/admin/cbt/exams/{{ $exam->id }}/force-finish/${student.id}" method="POST" class="d-inline">
                                     @csrf
-                                    <button type="button" onclick="confirmForceFinish(this.closest('form'), '${safeName}')" class="btn btn-sm bg-white text-danger border shadow-sm rounded-pill px-3" title="Paksa Selesai">
+                                    <button type="button" onclick="confirmForceFinish(this.closest('form'), '${safeName}')" class="btn btn-sm bg-white text-danger border shadow-sm rounded-pill px-3 me-1" title="Paksa Selesai">
                                         <i class="bi bi-stop-circle-fill"></i> Stop
                                     </button>
                                 </form>
-                            ` : '<span class="badge bg-light text-muted border px-3 py-2 rounded-pill"><i class="bi bi-lock-fill me-1"></i> Terkunci</span>'}
+                                <button type="button" class="btn btn-sm bg-white text-secondary border shadow-sm rounded-pill px-3" onclick="confirmResetAttempt(${student.id}, '${safeName}')" title="Reset Ujian dari Awal">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Reset
+                                </button>
+                            ` : `
+                                <button type="button" class="btn btn-sm bg-white text-primary border shadow-sm rounded-pill px-3 me-1" onclick="openReopenModal(${student.id}, '${safeName}', true)" title="Buka Kembali & Tambah Waktu">
+                                    <i class="bi bi-unlock-fill"></i> Buka Kembali
+                                </button>
+                                <button type="button" class="btn btn-sm bg-white text-danger border shadow-sm rounded-pill px-3" onclick="confirmResetAttempt(${student.id}, '${safeName}')" title="Reset Ulang dari Awal">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Reset Ulang
+                                </button>
+                            `}
                         </td>
                     </tr>
                 `;
@@ -656,6 +669,91 @@
             btn.disabled = false;
             btn.innerHTML = 'Kirim ke Semua <i class="bi bi-send ms-1"></i>';
             showToast('Gagal mengirim pesan.', 'danger');
+        });
+    }
+
+    function openReopenModal(studentExamId, studentName, isFinished) {
+        Swal.fire({
+            title: isFinished ? 'Buka Kembali Ujian?' : 'Tambah Waktu Ujian?',
+            html: `
+                <p class="small text-muted mb-3">
+                    ${isFinished
+                        ? `Sesi ujian <b>${studentName}</b> akan dibuka kembali (jawaban sebelumnya tetap tersimpan).`
+                        : `Tambahkan waktu pengerjaan untuk <b>${studentName}</b>.`}
+                </p>
+                <label class="form-label small fw-bold">Tambahan Waktu (Menit)</label>
+            `,
+            input: 'number',
+            inputValue: 15,
+            inputAttributes: { min: 1, max: 240, step: 1 },
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#0d6efd',
+            confirmButtonText: isFinished ? 'Ya, Buka Kembali' : 'Ya, Tambah Waktu',
+            cancelButtonText: 'Batal',
+            customClass: { confirmButton: 'rounded-pill px-4', cancelButton: 'rounded-pill px-4' },
+            inputValidator: (value) => {
+                if (!value || value < 1 || value > 240) {
+                    return 'Masukkan tambahan waktu antara 1 hingga 240 menit!';
+                }
+            }
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+
+            fetch(`/admin/cbt/exams/{{ $exam->id }}/reopen/${studentExamId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ extra_minutes: parseInt(result.value, 10) })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showToast(data.msg, 'success');
+                    fetchMonitorData();
+                } else {
+                    showToast(data.message || 'Gagal membuka kembali ujian.', 'danger');
+                }
+            })
+            .catch(() => showToast('Terjadi kesalahan jaringan.', 'danger'));
+        });
+    }
+
+    function confirmResetAttempt(studentExamId, studentName) {
+        Swal.fire({
+            title: 'Reset Ulang Ujian?',
+            html: `Seluruh jawaban dan riwayat sesi <b>${studentName}</b> pada ujian ini akan <b>DIHAPUS PERMANEN</b> agar santri dapat mengulang dari awal.`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc3545',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, Reset Ulang',
+            cancelButtonText: 'Batal',
+            customClass: { confirmButton: 'rounded-pill px-4', cancelButton: 'rounded-pill px-4' }
+        }).then((result) => {
+            if (!result.isConfirmed) return;
+
+            fetch(`/admin/cbt/exams/{{ $exam->id }}/reset-attempt/${studentExamId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showToast(data.msg, 'info');
+                    fetchMonitorData();
+                } else {
+                    showToast(data.message || 'Gagal mereset sesi ujian.', 'danger');
+                }
+            })
+            .catch(() => showToast('Terjadi kesalahan jaringan.', 'danger'));
         });
     }
 </script>
