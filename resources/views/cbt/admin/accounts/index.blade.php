@@ -78,6 +78,8 @@
         margin: auto 0;
     }
 
+    .cbt-copy-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 32px; min-height: 32px; padding: 6px; border-radius: 8px; }
+    .cbt-copy-button:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; }
 </style>
 @endpush
 
@@ -246,6 +248,7 @@
                                 @endif
                             </td>
                             <td class="text-center" style="min-width: 150px;">
+                                <button type="button" class="btn btn-sm btn-light text-primary rounded-circle me-1 border shadow-sm cbt-copy-button" data-copy-name="{{ $student->name }}" data-copy-username="{{ $student->cbtAccount->username }}" data-copy-pin="{{ $student->cbtAccount->raw_pin }}" title="Salin nama, username CBT, dan PIN/password" aria-label="Salin data akun {{ $student->name }}"><i class="far fa-copy" aria-hidden="true"></i></button>
                                 <form action="{{ route('admin.cbt.accounts.reset', $student->cbtAccount->id) }}" method="POST" class="d-inline form-reset">
                                     @csrf
                                     <button type="button" class="btn btn-sm btn-light text-warning rounded-circle me-1 border shadow-sm btn-reset" title="Reset PIN Baru" data-bs-toggle="tooltip">
@@ -305,6 +308,47 @@
       })
     }
     initTooltips();
+
+    async function copyAccountValue(value) {
+      if (window.isSecureContext && navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(value);
+          return;
+        } catch (_) {
+          // Fallback untuk browser yang menolak Clipboard API.
+        }
+      }
+      const activeElement = document.activeElement;
+      const input = document.createElement('textarea');
+      input.value = value;
+      input.readOnly = true;
+      input.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(input);
+      try {
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+        if (!document.execCommand('copy')) throw new Error('Copy failed');
+      } finally {
+        input.remove();
+        activeElement?.focus({ preventScroll: true });
+      }
+    }
+
+    // Delegasi tetap bekerja setelah pencarian, filter, dan pagination AJAX.
+    document.getElementById('tableDataContainer').addEventListener('click', async function(event) {
+      const button = event.target.closest('.cbt-copy-button');
+      if (!button || button.disabled) return;
+      const value = `Nama: ${button.dataset.copyName}\nUsername CBT: ${button.dataset.copyUsername}\nPIN/Password: ${button.dataset.copyPin}`;
+      button.disabled = true;
+      try {
+        await copyAccountValue(value);
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Data akun berhasil disalin', timer: 1800, showConfirmButton: false });
+      } catch (_) {
+        Swal.fire({ icon: 'error', title: 'Gagal menyalin', text: 'Browser tidak mengizinkan penyalinan. Silakan pilih teks dan salin secara manual.' });
+      } finally {
+        button.disabled = false;
+      }
+    });
 
     // Fitur Live Search & Filter
     const searchForm = document.getElementById('searchForm');
