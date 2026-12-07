@@ -4,231 +4,176 @@
 @push('styles')
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
 <style>
-    /* Animated Background Blobs for Glassmorphism Effect */
-    .bg-blobs {
-        position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-        z-index: -1; overflow: hidden; pointer-events: none;
-        background-color: #f4f7fc;
+    .monitor-page .live-indicator { display: inline-block; flex-shrink: 0; width: 9px; height: 9px; background: #dc3545; border-radius: 50%; box-shadow: 0 0 0 4px rgba(220, 53, 69, .12); animation: monitor-live-pulse 2s ease-out infinite; }
+    @keyframes monitor-live-pulse {
+        0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, .4); }
+        70% { box-shadow: 0 0 0 8px rgba(220, 53, 69, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
     }
-    .blob {
-        position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.7;
+    .monitor-page .progress-slim { height: 7px; border-radius: 10px; background: #edf1f6; overflow: hidden; }
+    .monitor-page .table-responsive { scrollbar-width: thin; }
+    .monitor-page .stat-card { border-radius: 16px; }
+    .monitor-page .search-input:focus { box-shadow: none; }
+    @media (min-width: 768px) and (max-width: 1199.98px) {
+        .monitor-page .table-custom th:first-child, .monitor-page .table-custom td:first-child { position: sticky; left: 0; z-index: 2; background: #f8fafc; box-shadow: 3px 0 8px rgba(30, 51, 84, .05); }
     }
-    .blob-1 { top: -10%; left: -10%; width: 500px; height: 500px; background: #b4d3fe; animation: float 12s infinite ease-in-out; }
-    .blob-2 { bottom: -10%; right: -10%; width: 400px; height: 400px; background: #c2f0d9; animation: float 10s infinite ease-in-out reverse; }
-    .blob-3 { top: 40%; left: 40%; width: 300px; height: 300px; background: #fce1d4; animation: float 14s infinite ease-in-out; }
-    
-    @keyframes float {
-        0%, 100% { transform: translateY(0) scale(1); }
-        50% { transform: translateY(30px) scale(1.05); }
+    /* Page-scoped dashboard layout. */
+    .monitor-page { max-width: 1800px; padding-inline: clamp(0px, 2vw, 24px); color: #233047; }
+    .monitor-page .glass-panel { background: #fff !important; backdrop-filter: none !important; border: 1px solid #e5eaf2 !important; box-shadow: 0 4px 20px rgba(30, 51, 84, .04) !important; }
+    .monitor-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: clamp(20px, 3vw, 32px); border-radius: 20px; border-top: 4px solid #0d6efd !important; }
+    .monitor-heading { min-width: 0; }
+    .monitor-heading h1 { font-size: clamp(1.25rem, 2vw, 1.65rem); letter-spacing: -.035em; }
+    .monitor-exam-name { overflow-wrap: anywhere; }
+    .monitor-eyebrow { color: #63728a; font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .monitor-header-actions { display: flex; align-items: center; gap: 16px; }
+    .monitor-page .server-status-pill { display: grid; grid-template-columns: auto auto 100px; gap: 18px; align-items: center; padding: 16px 20px; border-radius: 14px; background: #f8faff !important; }
+    .server-metric small { display: block; font-size: .65rem; letter-spacing: .06em; color: #64748b; margin-bottom: 4px; }
+    .server-chart { position: relative; width: 100px; height: 38px; min-width: 0; }
+    .monitor-back { white-space: nowrap; min-height: 42px; display: inline-flex; align-items: center; }
+    .monitor-token { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+    .monitor-page .token-box { font-size: 1.1rem; overflow-wrap: anywhere; background: #eff6ff; border: 1px dashed #9bc2fc; }
+    .monitor-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .monitor-stats > div { min-width: 0; }
+    .monitor-page .stat-card { padding: 20px !important; gap: 14px; }
+    .monitor-page .stat-card:hover { transform: none; }
+    .monitor-page .icon-box { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; font-size: 1.4rem; background: #f3f6fb; margin-right: 0 !important; }
+    .monitor-page .monitor-stats .monitor-stat-glyph { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; width: 28px; height: 28px; font-size: 24px; background: none; border: 0; box-shadow: none; }
+    .monitor-page .stat-card h3 { font-size: 1.8rem; font-variant-numeric: tabular-nums; margin-top: 4px; }
+    .monitor-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 22px; border-bottom: 1px solid #e5eaf2; }
+    .monitor-toolbar-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .monitor-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .monitor-search { display: flex; align-items: center; gap: 8px; border: 1px solid #dce3ee; border-radius: 10px; padding: 7px 12px; background: #f8fafc; flex: 1 1 200px; }
+    .monitor-search:focus-within { outline: 2px solid #0d6efd; outline-offset: 2px; }
+    .monitor-page .filter-btn-group { display: flex; background: #f1f5f9; border-radius: 10px; padding: 4px; gap: 3px; }
+    .monitor-page .filter-btn-group .btn { font-size: .8rem; padding: 8px 12px !important; border-radius: 7px !important; white-space: nowrap; }
+    .monitor-page .filter-btn-group .btn-check:checked + .btn { color: #0759c5 !important; background: #fff; }
+    .monitor-page .btn:focus-visible, .monitor-page .btn-check:focus-visible + .btn { outline: 2px solid #0d6efd; outline-offset: 3px; }
+    .monitor-table-wrap { max-height: 650px; overflow: auto; }
+    .monitor-page .table-custom { min-width: 800px; }
+    .participant-menu { position: fixed; margin: 0; inset: auto; width: 280px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 16px; border: 1px solid #e5eaf2; border-radius: 16px; box-shadow: 0 16px 48px rgba(30, 51, 84, .18); color: #233047; background: #fff; }
+    .participant-menu::backdrop { background: transparent; }
+    .participant-menu-name { overflow-wrap: anywhere; font-weight: 700; }
+    .participant-menu-action { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: #233047; text-align: left; }
+    .participant-menu-action:hover, .participant-menu-action:focus-visible { background: #eff6ff; }
+    .participant-menu-action[hidden] { display: none; }
+    .participant-menu-action.text-danger:hover { background: #fff1f2; }
+    @media (max-width: 767.98px) {
+        .participant-menu { top: auto !important; left: 0 !important; bottom: 0; width: 100%; max-width: 100%; max-height: 85dvh; border-radius: 20px 20px 0 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); }
+        .participant-menu::backdrop { background: rgba(15, 23, 42, .4); }
+        .participant-menu-action { min-height: 50px; }
     }
-
-    /* Premium Glassmorphism UI */
-    .glass-panel {
-        background: rgba(255, 255, 255, 0.45) !important;
-        backdrop-filter: blur(16px) saturate(180%) !important;
-        -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
-        box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07) !important;
+    .monitor-page .table-custom thead th { background: #f8fafc; color: #64748b; font-size: .68rem; padding: 16px 20px; white-space: nowrap; border-bottom: 1px solid #e5eaf2; }
+    .monitor-page .table-custom tbody td { padding: 20px; background: #fff; border-bottom: 1px solid #edf1f6; }
+    .monitor-page .table-custom tbody tr:hover td { background: #fafcff; }
+    .monitor-page .table-custom td:first-child { overflow-wrap: anywhere; }
+    .participant-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .participant-actions .btn { min-height: 36px; margin: 0 !important; font-size: .75rem; }
+    .monitor-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 14px 22px; color: #64748b; font-size: .75rem; border-top: 1px solid #e5eaf2; }
+    @media (max-width: 1199.98px) {
+        .monitor-header { grid-template-columns: minmax(0, 1fr); }
+        .monitor-header-actions { justify-content: space-between; }
+        .monitor-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .monitor-controls { flex: 1 1 100%; }
     }
-
-    .stat-card {
-        border-radius: 16px;
-        transition: all 0.3s ease;
+    @media (max-width: 767.98px) {
+        .monitor-page .table-custom { min-width: 0; display: block; }
+        .monitor-page .table-custom thead { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        .monitor-page .table-custom tbody { display: grid; gap: 14px; padding: 16px; }
+        .monitor-page .table-custom tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid #e5eaf2; border-radius: 14px; overflow: hidden; }
+        .monitor-page .table-custom tbody td { display: block; padding: 12px 16px !important; border: 0; min-width: 0; text-align: left !important; }
+        .monitor-page .table-custom td:first-child { position: static; background: #f8fafc !important; backdrop-filter: none !important; }
+        .monitor-page .table-custom td:first-child::after { display: none; }
+        .monitor-page .table-custom td[data-label]::before { content: attr(data-label); display: block; font-size: .65rem; font-weight: 600; color: #64748b; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 7px; }
+        .monitor-table-wrap { max-height: none; overflow: visible; }
+        .participant-actions { justify-content: flex-start; }
+        .participant-actions > * { flex: 1 1 auto; }
+        .participant-actions .btn { min-height: 42px; }
+        .participant-actions form .btn { width: 100%; }
+        .monitor-toolbar { padding: 16px; }
     }
-    .stat-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 15px 30px rgba(0,0,0,0.1) !important;
-        background: rgba(255, 255, 255, 0.65) !important;
-    }
-
-    .icon-box {
-        width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
-        border-radius: 16px; font-size: 1.75rem; background: rgba(255,255,255,0.8);
-        box-shadow: inset 0 2px 4px rgba(255,255,255,0.5);
-    }
-    .server-status-pill {
-        color: #1e1e2d; border-radius: 50px; padding: 0.5rem 1.25rem;
-    }
-    .token-box {
-        border: 2px dashed rgba(13, 110, 253, 0.3); background-color: rgba(255,255,255,0.5);
-        letter-spacing: 2px; backdrop-filter: blur(5px);
-    }
-
-    /* Table Glass Styles */
-    .table-custom { background: transparent; }
-    .table-custom thead th {
-        background-color: rgba(255, 255, 255, 0.6); backdrop-filter: blur(10px);
-        font-weight: 600; text-transform: uppercase; font-size: 0.75rem;
-        letter-spacing: 0.5px; color: #495057; border-bottom: 2px solid rgba(0,0,0,0.05);
-        padding: 1rem;
-    }
-    .table-custom tbody td {
-        vertical-align: middle; padding: 1rem; border-bottom: 1px solid rgba(0,0,0,0.03);
-    }
-    .table-custom tbody tr:hover { background-color: rgba(255, 255, 255, 0.5); }
-    
-    .progress-slim {
-        height: 6px; border-radius: 10px; background-color: rgba(0,0,0,0.05); overflow: hidden;
-    }
-
-    /* Scrollbar */
-    .table-responsive { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,0.2) transparent; }
-    .table-responsive::-webkit-scrollbar { width: 6px; height: 6px; }
-    .table-responsive::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,0.2); border-radius: 10px; }
-
-    /* Animations */
-    @keyframes pulse-red {
-        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); }
-        70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); }
-        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
-    }
-    .live-indicator {
-        display: inline-block; width: 12px; height: 12px; background-color: #dc3545;
-        border-radius: 50%; animation: pulse-red 2s infinite;
-    }
-
-    /* Filter Radio Buttons & Search */
-    .filter-btn-group .btn { transition: all 0.3s ease; font-weight: 500; }
-    .filter-btn-group .btn-check:checked + .btn { background-color: #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.05); color: #0d6efd; font-weight: 600; }
-    .search-input:focus { outline: none; box-shadow: none; }
-
-    /* =========================================
-       RESPONSIVE CUSTOM STYLES (MOBILE & TABLET)
-       ========================================= */
-       
-    /* Mobile Responsiveness untuk Server Pill */
     @media (max-width: 575.98px) {
-        .server-status-pill {
-            border-radius: 16px !important;
-            padding: 12px !important;
-        }
-
-        .border-end-sm { border-right: none !important; }
+        .monitor-header-actions { flex-wrap: wrap; }
+        .monitor-page .server-status-pill { width: 100%; grid-template-columns: 1fr 1fr 80px; gap: 10px; }
+        .server-chart { width: 80px; }
+        .monitor-back { width: 100%; justify-content: center; }
+        .monitor-stats { gap: 10px; }
+        .monitor-page .stat-card { flex-direction: column; align-items: flex-start !important; padding: 14px !important; gap: 10px; }
+        .monitor-page .stat-card .small { font-size: .75rem; }
+        .monitor-controls, .monitor-search, .monitor-page .filter-btn-group { width: 100%; }
+        .monitor-page .filter-btn-group .btn { flex: 1; padding-inline: 6px !important; }
     }
-    @media (min-width: 576px) {
-        .border-end-sm { border-right: 1px solid rgba(108, 117, 125, 0.25) !important; }
-    }
-
-    /* Sticky First Column (Nama Santri) untuk Mobile/Tablet */
-    @media (max-width: 991.98px) {
-        .table-custom th:first-child,
-        .table-custom td:first-child {
-            position: sticky;
-            left: 0;
-            background: rgba(244, 247, 252, 0.95) !important; 
-            backdrop-filter: blur(12px) !important;
-            -webkit-backdrop-filter: blur(12px) !important;
-            z-index: 2;
-        }
-        
-        .table-custom thead th:first-child {
-            z-index: 12 !important;
-        }
-
-        .table-custom th:first-child::after,
-        .table-custom td:first-child::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            right: -8px;
-            width: 8px;
-            background: linear-gradient(to right, rgba(0,0,0,0.08), transparent);
-            pointer-events: none;
-        }
-        
-        .table-custom td:last-child .btn {
-            padding: 0.35rem 0.75rem;
-            font-size: 0.85rem;
-        }
+    @media (prefers-reduced-motion: reduce) {
+        .monitor-page *, .monitor-page *::before, .monitor-page *::after { animation: none !important; transition: none !important; }
     }
 </style>
 @endpush
 
 @section('content')
-<div class="bg-blobs">
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
-</div>
 
-<div class="container-fluid py-4 px-4 position-relative" style="z-index: 1;">
+<div class="container-fluid monitor-page py-4 position-relative" style="z-index: 1;">
     
-    <div class="glass-panel d-flex flex-column flex-xl-row justify-content-between align-items-xl-center mb-4 gap-3 p-4 rounded-4 mx-0">
-        
-        <div class="w-100 w-xl-auto">
-            <div class="d-flex align-items-center mb-1">
-                <span class="live-indicator me-3"></span>
-                <h4 class="fw-bold mb-0 text-dark">LIVE MONITORING</h4>
+    <header class="monitor-header glass-panel mb-4">
+        <div class="monitor-heading">
+            <div class="monitor-eyebrow mb-2">Pusat kendali ujian</div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="live-indicator" aria-hidden="true"></span>
+                <h1 class="fw-bold mb-0 text-dark">Live Monitoring</h1>
             </div>
-            <h5 class="text-muted fw-normal mt-2 mb-0">{{ $exam->name }}</h5>
-            <div class="mt-3">
-                <span class="text-muted small me-2">Token Ujian:</span>
-                <strong class="font-monospace fs-5 text-primary token-box px-3 py-1 rounded-3">{{ $exam->token }}</strong>
+            <p class="monitor-exam-name text-muted mt-2 mb-0">{{ $exam->name }}</p>
+            <div class="monitor-token">
+                <span class="text-muted small">Token ujian</span>
+                <strong class="font-monospace text-primary token-box px-3 py-1 rounded-3">{{ $exam->token }}</strong>
             </div>
         </div>
-        
-        <div class="d-flex gap-2 gap-sm-3 align-items-center flex-wrap flex-lg-nowrap w-100 justify-content-xl-end mt-3 mt-xl-0">
-            
-            <div class="server-status-pill glass-panel border-0 shadow-sm w-100 w-sm-auto d-flex flex-wrap flex-sm-nowrap align-items-center justify-content-between p-5 p-sm-1 px-sm-3 gap-2" style="min-height: 60px;">
-                <div class="d-flex align-items-center flex-grow-1 justify-content-between justify-content-sm-start">
-                    <i class="bi bi-hdd-network text-primary me-sm-3 fs-4 d-none d-sm-inline-block"></i>
-                    
-                    <div class="me-2 pe-2 pe-sm-3 border-end border-secondary border-opacity-25 flex-fill text-center text-sm-start" style="min-width: 80px;">
-                        <small class="text-muted d-block" style="font-size: 10px; font-weight: 600;">LATENCY</small>
-                        <div class="d-flex align-items-center justify-content-center justify-content-sm-start">
-                            <span id="serverLatency" class="fw-bold font-monospace text-dark" style="font-size: 0.9rem;">-- ms</span>
-                            <span id="pingDot" class="spinner-grow spinner-grow-sm text-success ms-1 ms-sm-2" style="width: 8px; height: 8px;"></span>
-                        </div>
-                    </div>
-                    
-                    <div class="me-sm-3 pe-sm-3 border-end-sm border-secondary border-opacity-25 flex-fill text-center text-sm-start" style="min-width: 80px;">
-                        <small class="text-muted d-block" style="font-size: 10px; font-weight: 600;">RAM USAGE</small>
-                        <span id="serverMemory" class="fw-bold font-monospace text-dark" style="font-size: 0.9rem;">-- MB</span>
-                    </div>
+        <div class="monitor-header-actions">
+            <div class="server-status-pill">
+                <div class="server-metric">
+                    <small>LATENSI</small>
+                    <span id="serverLatency" class="fw-bold font-monospace">-- ms</span>
+                    <span id="pingDot" class="spinner-grow spinner-grow-sm text-secondary ms-1" style="width: 8px; height: 8px;" aria-hidden="true"></span>
                 </div>
-
-                <div class="d-flex justify-content-center w-100 w-sm-auto mt-2 mt-sm-0" style="min-width: 120px; height: 35px;">
-                    <canvas id="latencyChart"></canvas>
+                <div class="server-metric">
+                    <small>MEMORI</small>
+                    <span id="serverMemory" class="fw-bold font-monospace">-- MB</span>
                 </div>
+                <div class="server-chart"><canvas id="latencyChart" role="img" aria-label="Grafik latensi server"></canvas></div>
             </div>
-            
-            <a href="{{ route('admin.cbt.exams.index') }}" class="btn glass-panel text-dark border shadow-sm rounded-pill fw-medium px-4 w-100 w-sm-auto mt-2 mt-sm-0" title="Kembali ke daftar ujian" style="width: 50px;">
-                <i class="bi bi-arrow-left me-1"></i> Kembali
-            </a>
+            <a href="{{ route('admin.cbt.exams.index') }}" class="btn btn-outline-secondary monitor-back rounded-3 px-3"><i class="bi bi-arrow-left me-2"></i>Kembali</a>
         </div>
-    </div>
+    </header>
 
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
+    {{-- Font Awesome Free 5.9.0 icons, CC BY 4.0: https://fontawesome.com/license/free --}}
+    <div class="monitor-stats mb-4">
+        <div class="monitor-stat">
             <div class="glass-panel stat-card p-3 h-100 d-flex align-items-center border-start border-primary border-4">
-                <div class="icon-box text-primary me-3"><i class="bi bi-people-fill"></i></div>
+                <i class="fas fa-users monitor-stat-glyph text-primary" aria-hidden="true"></i>
                 <div>
                     <div class="text-muted small fw-bold">Total Login</div>
                     <h3 class="fw-bold mb-0 text-dark" id="statTotal">0</h3>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="monitor-stat">
             <div class="glass-panel stat-card p-3 h-100 d-flex align-items-center border-start border-info border-4">
-                <div class="icon-box text-info me-3"><i class="bi bi-pencil-square"></i></div>
+                <i class="fas fa-edit monitor-stat-glyph text-info" aria-hidden="true"></i>
                 <div>
                     <div class="text-muted small fw-bold">Mengerjakan</div>
                     <h3 class="fw-bold mb-0 text-dark" id="statOnline">0</h3>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="monitor-stat">
             <div class="glass-panel stat-card p-3 h-100 d-flex align-items-center border-start border-danger border-4">
-                <div class="icon-box text-danger me-3"><i class="bi bi-wifi-off"></i></div>
+                <i class="fas fa-solid fa-wifi monitor-stat-glyph text-danger" aria-hidden="true"></i>
                 <div>
                     <div class="text-muted small fw-bold">Koneksi Putus/Idle</div>
                     <h3 class="fw-bold mb-0 text-dark" id="statOffline">0</h3>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="monitor-stat">
             <div class="glass-panel stat-card p-3 h-100 d-flex align-items-center border-start border-success border-4">
-                <div class="icon-box text-success me-3"><i class="bi bi-check-circle-fill"></i></div>
+                <i class="fas fa-check-circle monitor-stat-glyph text-success" aria-hidden="true"></i>
                 <div>
                     <div class="text-muted small fw-bold">Selesai Ujian</div>
                     <h3 class="fw-bold mb-0 text-dark" id="statFinished">0</h3>
@@ -237,21 +182,22 @@
         </div>
     </div>
 
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 px-2 gap-3">
-        <div class="d-flex align-items-center gap-3">
+    <section class="card glass-panel border-0 rounded-4 overflow-hidden shadow-sm" aria-label="Radar peserta">
+    <div class="monitor-toolbar">
+        <div class="monitor-toolbar-title">
             <h5 class="mb-0 fw-bold text-dark"><i class="bi bi-radar me-2 text-primary"></i>Radar Peserta</h5>
             <button type="button" class="btn btn-sm btn-warning shadow-sm rounded-pill px-3 fw-bold text-dark" onclick="openBroadcastModal()" title="Kirim pesan ke seluruh peserta yang sedang aktif">
                 <i class="bi bi-megaphone-fill me-1"></i> Tegur Semua
             </button>
         </div>
         
-        <div class="d-flex flex-column flex-sm-row gap-3 align-items-center">
-            <div class="glass-panel d-flex align-items-center rounded-pill px-3 py-1 shadow-sm w-100" style="max-width: 300px;">
+        <div class="monitor-controls">
+            <div class="monitor-search">
                 <i class="bi bi-search text-muted me-2"></i>
-                <input type="text" id="searchInput" class="form-control search-input border-0 bg-transparent shadow-none p-1" placeholder="Cari nama/username..." autocomplete="off">
+                <input type="text" id="searchInput" class="form-control search-input border-0 bg-transparent shadow-none p-1" aria-label="Cari nama atau username peserta" placeholder="Cari nama..." autocomplete="off">
             </div>
 
-            <div class="glass-panel filter-btn-group p-1 rounded-pill d-inline-flex shadow-sm w-100 w-sm-auto" role="group">
+            <div class="filter-btn-group" role="group" aria-label="Filter status peserta">
                 <input type="radio" class="btn-check" name="filterBtn" id="btnAll" checked onchange="setFilter('all')">
                 <label class="btn btn-outline-secondary border-0 text-muted rounded-pill px-3 px-md-4 flex-fill" for="btnAll">Semua</label>
 
@@ -264,17 +210,17 @@
         </div>
     </div>
 
-    <div class="card glass-panel border-0 rounded-4 overflow-hidden shadow-sm">
+
         <div class="card-body p-0">
-            <div class="table-responsive" style="max-height: 600px; overflow-y: auto;">
-                <table class="table table-custom mb-0">
+            <div class="table-responsive monitor-table-wrap">
+                <table class="table table-custom mb-0" aria-label="Status dan progres peserta ujian">
                     <thead class="position-sticky top-0" style="z-index: 10;">
                         <tr>
                             <th class="ps-4" style="min-width: 200px;">Nama Santri</th>
                             <th>Status Terkini</th>
                             <th width="30%" style="min-width: 200px;">Progress Pengerjaan</th>
                             <th>Aktivitas Terakhir</th>
-                            <th class="text-end pe-4" style="min-width: 280px;">Aksi Darurat</th>
+                            <th class="text-end pe-4" style="min-width: 130px;">Aksi Peserta</th>
                         </tr>
                     </thead>
                     <tbody id="studentGrid">
@@ -288,9 +234,23 @@
                 </table>
             </div>
         </div>
-    </div>
+        <div class="monitor-footer"><span id="resultCount">Memuat peserta...</span><span id="syncStatus" role="status" aria-live="polite">Menghubungkan ke server...</span></div>
+    </section>
 </div>
 
+<dialog id="participantMenu" class="participant-menu" aria-labelledby="participantMenuName">
+    <div class="d-flex align-items-start justify-content-between gap-3 mb-2">
+        <div><div class="small text-muted mb-1">Kelola peserta</div><div id="participantMenuName" class="participant-menu-name"></div></div>
+        <button type="button" class="btn-close" aria-label="Tutup menu peserta" onclick="closeParticipantMenu()"></button>
+    </div>
+    <button type="button" class="participant-menu-action" data-participant-action="message"><i class="bi bi-chat-dots" aria-hidden="true"></i>Kirim teguran</button>
+    <button type="button" class="participant-menu-action" data-participant-action="time"><i class="bi bi-clock-history" aria-hidden="true"></i>Tambah waktu</button>
+    <button type="button" class="participant-menu-action" data-participant-action="reopen"><i class="bi bi-unlock" aria-hidden="true"></i>Buka kembali</button>
+    <hr class="my-2">
+    <button type="button" class="participant-menu-action text-danger" data-participant-action="finish"><i class="bi bi-stop-circle" aria-hidden="true"></i>Paksa selesai</button>
+    <button type="button" class="participant-menu-action text-danger" data-participant-action="reset"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Reset ujian</button>
+</dialog>
+<form id="participantForceFinishForm" method="POST" hidden>@csrf</form>
 <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100" id="toastContainer"></div>
 
 <div class="modal fade" id="messageModal" tabindex="-1">
@@ -315,7 +275,7 @@
             </div>
             <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
                 <button type="button" class="btn btn-light rounded-pill px-4 shadow-sm border" data-bs-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-warning rounded-pill fw-bold px-4 shadow-sm text-dark" onclick="submitMessage()">
+                <button type="button" class="btn btn-warning rounded-pill fw-bold px-4 shadow-sm text-dark" onclick="submitMessage(this)">
                     Kirim Pesan <i class="bi bi-send ms-1"></i>
                 </button>
             </div>
@@ -344,7 +304,7 @@
             </div>
             <div class="modal-footer border-top-0 pt-0 px-4 pb-4">
                 <button type="button" class="btn btn-light rounded-pill px-4 shadow-sm border" data-bs-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-warning rounded-pill fw-bold px-4 shadow-sm text-dark" onclick="submitBroadcast()">
+                <button type="button" class="btn btn-warning rounded-pill fw-bold px-4 shadow-sm text-dark" onclick="submitBroadcast(this)">
                     Kirim ke Semua <i class="bi bi-send ms-1"></i>
                 </button>
             </div>
@@ -361,6 +321,99 @@
     let allStudentsData = []; // Menyimpan data master dari API
     let currentFilter = 'all'; // State untuk Filter Status
     let currentSearchQuery = ''; // State untuk Filter Pencarian
+    let managedStudentId = null;
+    const participantMenu = document.getElementById('participantMenu');
+
+    function escapeMonitorHtml(value) {
+        return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+    }
+
+    function managedStudent() {
+        return allStudentsData.find(student => String(student.id) === managedStudentId);
+    }
+
+    function managedTrigger() {
+        return Array.from(document.querySelectorAll('[data-manage-id]')).find(button => button.dataset.manageId === managedStudentId);
+    }
+
+    function positionParticipantMenu() {
+        if (!participantMenu.open || window.innerWidth < 768) return;
+        const trigger = managedTrigger();
+        if (!trigger) return;
+        const rect = trigger.getBoundingClientRect();
+        const width = participantMenu.offsetWidth;
+        const height = participantMenu.offsetHeight;
+        const top = rect.bottom + 8 + height <= window.innerHeight - 12 ? rect.bottom + 8 : rect.top - height - 8;
+        participantMenu.style.left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)) + 'px';
+        participantMenu.style.top = Math.max(12, Math.min(top, window.innerHeight - height - 12)) + 'px';
+    }
+
+    function syncParticipantMenu() {
+        if (!participantMenu.open) return;
+        const student = managedStudent();
+        const trigger = managedTrigger();
+        if (!student || !trigger) {
+            closeParticipantMenu();
+            return;
+        }
+        document.getElementById('participantMenuName').textContent = student.name;
+        trigger.setAttribute('aria-expanded', 'true');
+        participantMenu.querySelectorAll('[data-participant-action]').forEach(button => {
+            const action = button.dataset.participantAction;
+            button.hidden = action === 'reopen' ? student.status !== 'finished' : ['message', 'time', 'finish'].includes(action) && student.status === 'finished';
+        });
+        if (document.activeElement.hidden) participantMenu.querySelector('.btn-close').focus();
+        positionParticipantMenu();
+    }
+
+    function closeParticipantMenu() {
+        const trigger = managedTrigger();
+        participantMenu.close();
+        if (trigger) {
+            trigger.setAttribute('aria-expanded', 'false');
+            trigger.focus({ preventScroll: true });
+        }
+        managedStudentId = null;
+    }
+
+    document.getElementById('studentGrid').addEventListener('click', event => {
+        const trigger = event.target.closest('[data-manage-id]');
+        if (!trigger) return;
+        managedStudentId = trigger.dataset.manageId;
+        participantMenu.showModal();
+        syncParticipantMenu();
+        participantMenu.querySelector('.btn-close').focus();
+    });
+
+    participantMenu.addEventListener('cancel', event => {
+        event.preventDefault();
+        closeParticipantMenu();
+    });
+    participantMenu.addEventListener('click', event => {
+        if (event.target === participantMenu) {
+            const rect = participantMenu.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeParticipantMenu();
+            return;
+        }
+        const button = event.target.closest('[data-participant-action]');
+        if (!button) return;
+        const student = managedStudent();
+        if (!student) { closeParticipantMenu(); return; }
+        const action = button.dataset.participantAction;
+        const finished = student.status === 'finished';
+        if ((finished && ['message', 'time', 'finish'].includes(action)) || (!finished && action === 'reopen')) { syncParticipantMenu(); return; }
+        closeParticipantMenu();
+        if (action === 'message') openMessageModal(student.id, student.name);
+        if (action === 'time' || action === 'reopen') openReopenModal(student.id, escapeMonitorHtml(student.name), finished);
+        if (action === 'reset') confirmResetAttempt(student.id, escapeMonitorHtml(student.name));
+        if (action === 'finish') {
+            const form = document.getElementById('participantForceFinishForm');
+            form.action = `/admin/cbt/exams/{{ $exam->id }}/force-finish/${encodeURIComponent(student.id)}`;
+            confirmForceFinish(form, escapeMonitorHtml(student.name));
+        }
+    });
+    window.addEventListener('resize', positionParticipantMenu);
+    window.addEventListener('scroll', positionParticipantMenu, true);
 
     // --- Inisialisasi Chart.js Server Realtime ---
     let latencyData = Array(15).fill(0);
@@ -368,6 +421,7 @@
     let serverChart;
 
     function initChart() {
+        if (typeof Chart === 'undefined') return;
         const ctx = document.getElementById('latencyChart').getContext('2d');
         serverChart = new Chart(ctx, {
             type: 'line',
@@ -403,7 +457,7 @@
             latencyData.shift();
             latencyLabels.shift();
         }
-        serverChart.update();
+        if (serverChart) serverChart.update();
     }
 
     // --- Event Listener untuk Input Pencarian ---
@@ -479,11 +533,10 @@
         });
 
         if(filteredStudents.length === 0) {
-            html = `<tr><td colspan="5" class="text-center py-5 text-muted"><img src="https://cdn-icons-png.flaticon.com/512/7486/7486754.png" width="80" class="mb-3 opacity-50"><br>Tidak ada data peserta yang cocok.</td></tr>`;
+            html = `<tr><td colspan="5" class="text-center py-5 text-muted"><i class="bi bi-people d-block fs-1 mb-3" aria-hidden="true"></i><strong class="d-block text-dark mb-1">${allStudentsData.length ? 'Peserta tidak ditemukan' : 'Belum ada peserta'}</strong>${allStudentsData.length ? 'Coba nama lain atau ubah filter status.' : 'Peserta akan muncul setelah login ke ujian.'}</td></tr>`;
         } else {
             filteredStudents.forEach(student => {
                 let badgeClass = `bg-${student.status_color} bg-opacity-10 text-${student.status_color} border border-${student.status_color}`;
-                let safeName = student.name.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
 
                 html += `
                     <tr>
@@ -491,49 +544,30 @@
                             <div class="fw-bold text-dark">${student.name}</div>
                             <div class="small font-monospace text-muted mt-1"><i class="bi bi-person-badge"></i> ${student.username}</div>
                         </td>
-                        <td>
+                        <td data-label="Status terkini">
                             <span class="badge ${badgeClass} rounded-pill px-3 py-2 fw-medium shadow-sm" style="backdrop-filter: blur(5px);">
                                 ${student.is_offline && student.status !== 'finished' ? '<i class="bi bi-wifi-off me-1"></i>' : '<i class="bi bi-circle-fill small me-1" style="font-size:8px;"></i>'} 
                                 ${student.status_text}
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Progres pengerjaan">
                             <div class="d-flex justify-content-between small mb-2 fw-medium text-muted">
                                 <span>${student.answered} dijawab</span>
                                 <span>${student.total_q} soal</span>
                             </div>
-                            <div class="progress progress-slim">
+                            <div class="progress progress-slim" role="progressbar" aria-label="Progres pengerjaan" aria-valuenow="${student.progress}" aria-valuemin="0" aria-valuemax="100">
                                 <div class="progress-bar bg-${student.status_color}" style="width: ${student.progress}%"></div>
                             </div>
                         </td>
-                        <td>
+                        <td data-label="Aktivitas terakhir">
                             <div class="small text-muted"><i class="bi bi-clock-history me-1"></i> ${student.last_active}</div>
                         </td>
-                        <td class="text-end pe-4">
-                            ${student.status !== 'finished' ? `
-                                <button type="button" class="btn btn-sm bg-white text-warning border shadow-sm rounded-pill px-3 me-1" onclick="openMessageModal(${student.id}, '${safeName}')" title="Kirim Teguran">
-                                    <i class="bi bi-chat-dots-fill"></i> Tegur
+                        <td class="text-end pe-4" data-label="Aksi peserta">
+                            <div class="participant-actions">
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-3" data-manage-id="${student.id}" aria-haspopup="dialog" aria-controls="participantMenu" aria-expanded="false" aria-label="Kelola ${escapeMonitorHtml(student.name)}">
+                                    Kelola <i class="bi bi-chevron-down ms-2" aria-hidden="true"></i>
                                 </button>
-                                <button type="button" class="btn btn-sm bg-white text-primary border shadow-sm rounded-pill px-3 me-1" onclick="openReopenModal(${student.id}, '${safeName}', false)" title="Tambah Waktu">
-                                    <i class="bi bi-clock-history"></i> +Waktu
-                                </button>
-                                <form action="/admin/cbt/exams/{{ $exam->id }}/force-finish/${student.id}" method="POST" class="d-inline">
-                                    @csrf
-                                    <button type="button" onclick="confirmForceFinish(this.closest('form'), '${safeName}')" class="btn btn-sm bg-white text-danger border shadow-sm rounded-pill px-3 me-1" title="Paksa Selesai">
-                                        <i class="bi bi-stop-circle-fill"></i> Stop
-                                    </button>
-                                </form>
-                                <button type="button" class="btn btn-sm bg-white text-secondary border shadow-sm rounded-pill px-3" onclick="confirmResetAttempt(${student.id}, '${safeName}')" title="Reset Ujian dari Awal">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Reset
-                                </button>
-                            ` : `
-                                <button type="button" class="btn btn-sm bg-white text-primary border shadow-sm rounded-pill px-3 me-1" onclick="openReopenModal(${student.id}, '${safeName}', true)" title="Buka Kembali & Tambah Waktu">
-                                    <i class="bi bi-unlock-fill"></i> Buka Kembali
-                                </button>
-                                <button type="button" class="btn btn-sm bg-white text-danger border shadow-sm rounded-pill px-3" onclick="confirmResetAttempt(${student.id}, '${safeName}')" title="Reset Ulang dari Awal">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Reset Ulang
-                                </button>
-                            `}
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -541,6 +575,8 @@
         }
 
         document.getElementById('studentGrid').innerHTML = html;
+        document.getElementById('resultCount').textContent = `${filteredStudents.length} dari ${allStudentsData.length} peserta ditampilkan`;
+        syncParticipantMenu();
     }
 
     // --- Fetch Data dari API ---
@@ -549,7 +585,10 @@
         dot.classList.add('text-warning');
 
         fetch('{{ route('admin.cbt.exams.monitor.api', $exam->id) }}')
-            .then(response => response.json())
+            .then(response => {
+                if (!response.ok) throw new Error('Gagal mengambil data monitor');
+                return response.json();
+            })
             .then(data => {
                 // UPDATE SERVER
                 const latencyEl = document.getElementById('serverLatency');
@@ -587,9 +626,13 @@
 
                 // Eksekusi fungsi Render Tabel
                 renderTable();
+                document.getElementById('syncStatus').textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID') + ' · Otomatis setiap 10 detik';
+                document.getElementById('syncStatus').classList.remove('text-danger');
             })
             .catch(error => {
                 dot.className = 'spinner-grow spinner-grow-sm ms-1 ms-sm-2 text-danger';
+                document.getElementById('syncStatus').textContent = 'Pembaruan gagal. Mencoba lagi dalam 10 detik.';
+                document.getElementById('syncStatus').classList.add('text-danger');
             });
     }
 
@@ -606,10 +649,10 @@
         new bootstrap.Modal(document.getElementById('messageModal')).show();
     }
 
-    function submitMessage() {
+    function submitMessage(btn) {
         const studentExamId = document.getElementById('msgStudentExamId').value;
         const message = document.getElementById('msgContent').value;
-        const btn = event.target;
+
 
         if(message.trim() === '') {
             Swal.fire({ icon: 'warning', title: 'Oops...', text: 'Pesan tidak boleh kosong!', timer: 2000, showConfirmButton: false });
@@ -642,9 +685,9 @@
         new bootstrap.Modal(document.getElementById('broadcastModal')).show();
     }
 
-    function submitBroadcast() {
+    function submitBroadcast(btn) {
         const message = document.getElementById('broadcastContent').value;
-        const btn = event.target;
+
 
         if(message.trim() === '') {
             Swal.fire({ icon: 'warning', title: 'Oops...', text: 'Pesan tidak boleh kosong!', timer: 2000, showConfirmButton: false });
