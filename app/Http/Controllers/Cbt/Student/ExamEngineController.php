@@ -131,15 +131,8 @@ class ExamEngineController extends Controller
             ]);
         }
 
-        $extraMinutes = (int) ($studentExam->extra_minutes ?? 0);
-        $timeLimitByDuration = Carbon::parse($studentExam->started_at)->addMinutes($studentExam->exam->duration + $extraMinutes);
-        $timeLimitBySchedule = Carbon::parse($studentExam->exam->end_time);
-        
-        // Jika pengawas memberi tambahan waktu (extra_minutes > 0), izinkan melewati end_time jadwal utama
-        $deadline = ($extraMinutes > 0)
-            ? $timeLimitByDuration
-            : ($timeLimitByDuration->lessThan($timeLimitBySchedule) ? $timeLimitByDuration : $timeLimitBySchedule);
-        $remainingSeconds = $now->diffInSeconds($deadline, false);
+        $deadline = $studentExam->deadline();
+        $remainingSeconds = (int) ceil($now->diffInSeconds($deadline, false));
 
         if ($remainingSeconds <= 0) return $this->finishExam($studentExam->id);
 
@@ -249,9 +242,7 @@ class ExamEngineController extends Controller
                 ]);
             }
 
-            $timeLimitByDuration = Carbon::parse($studentExam->started_at)->addMinutes($studentExam->exam->duration);
-            $timeLimitBySchedule = Carbon::parse($studentExam->exam->end_time);
-            $deadline = $timeLimitByDuration->lessThan($timeLimitBySchedule) ? $timeLimitByDuration : $timeLimitBySchedule;
+            $deadline = $studentExam->deadline();
 
             if ($now->greaterThanOrEqualTo($deadline)) {
                 return response()->json(['status' => 'dead_or_finished', 'msg' => 'Waktu ujian telah habis']);

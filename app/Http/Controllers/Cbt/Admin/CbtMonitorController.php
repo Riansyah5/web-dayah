@@ -198,16 +198,8 @@ class CbtMonitorController extends Controller
 
         $requestedMinutes = (int) $request->extra_minutes;
         $now = Carbon::now();
-        $currentExtra = (int) ($studentExam->extra_minutes ?? 0);
-        $currentDeadline = Carbon::parse($studentExam->started_at)->addMinutes($exam->duration + $currentExtra);
-
-        // Jika waktu ujian sudah habis/terlewat, pastikan santri mendapat minimal $requestedMinutes dari sekarang
-        if ($currentDeadline->lessThan($now)) {
-            $missedMinutes = (int) ceil($now->diffInSeconds($currentDeadline) / 60);
-            $newExtraMinutes = $currentExtra + $missedMinutes + $requestedMinutes;
-        } else {
-            $newExtraMinutes = $currentExtra + $requestedMinutes;
-        }
+        $studentExam->setRelation('exam', $exam);
+        $newExtraMinutes = $studentExam->extraMinutesAfterExtension($requestedMinutes, $now);
 
         $studentExam->update([
             'status' => 'working',
